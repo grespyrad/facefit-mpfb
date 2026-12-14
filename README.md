@@ -10,24 +10,33 @@ FaceFit 是一个开源的 Blender 插件加 MCP 服务器。它把 MPFB2（Make
 ## English
 Blender add-on (`blender_addon/facefit_bridge`, a JSON socket bridge in the style of blender-mcp) plus a Python MCP server (`facefit/mcp_server.py`, official `mcp` SDK, stdio). Landmark detection and solving run in the MCP server process. Blender handles the MPFB mesh, shape keys, rendering and export.
 
+## Blender 5.2 on Apple Silicon
+
+This fork also runs on Blender 5.2.2 LTS with MPFB 2.0.18 and CPython 3.11 on macOS arm64. The headless checks cover landmark detection, slider fitting, rendering, loading eyes and STL export. Run both ends from the same revision. The loopback port now defaults to 9886 so Blender MCP can keep 9876.
+
+The bridge creates a new local token on startup in `~/.facefit/bridge-9886.token`. The client reads it under the same OS user. Set `FACEFIT_TOKEN_FILE` on both processes if their home directories differ. Keep this file private. The bridge only accepts IPv4 loopback. It can write renders, exports and scenes to requested paths. Use a disposable Blender process and an isolated output directory. A process running as the same user may read the token. Never expose the bridge through a tunnel.
+
 ## Install
+
+Use Blender with the MPFB extension enabled. The tested MPFB revision is `d0a32e57a7f915cb2f2b95410e2117648c7bbb7e`. On macOS 14+ arm64 use the checked binary wheel set. The optional model bootstrap downloads the MediaPipe and BiSeNet weights and a specific MakeHuman eye revision. Both model checksums are checked before replacement.
+
 ```bash
-# 1. Blender >= 4.2 (tested 4.2.3 LTS, headless OK, no GPU needed for Workbench)
-curl -LO https://download.blender.org/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz && tar xf blender-4.2.3-linux-x64.tar.xz
-# Debian/Ubuntu headless libs: sudo apt install libegl1 libgl1 libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6
-# 2. MPFB2 as a Blender extension (bundled base mesh + targets are enough for fitting)
-git clone --depth 1 https://github.com/makehumancommunity/mpfb2
-(cd mpfb2/src && zip -r ../../mpfb.zip mpfb)
-blender -b --command extension install-file -r user_default -e mpfb.zip
-# 3. Python env for MCP server
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-scripts/download_models.sh   # MediaPipe landmarker, BiSeNet face-parsing ONNX, MakeHuman eyes (CC0) into MPFB user data
+python3.11 -m venv .venv
+.venv/bin/python -m pip --isolated install --index-url https://pypi.org/simple --require-hashes --only-binary=:all: -r requirements-macos-arm64-py311.lock
+scripts/download_models.sh
 ```
+
+For offline installation, prefetch with `pip download` using the same options and a wheel directory. Install using `--no-index --find-links /path/to/wheels` instead of the index. Other platforms require a separate lock from requirements.txt. Never mix OpenCV packages in this environment.
+
+The checkout finds eyes in `models/eyes`. For a separately installed add-on, set `MPFB_DATA` to the absolute path of `models` in the Blender process or copy the assets to MPFB user data. `FACEFIT_EYE_TEMPLATE` overrides the texture for both projection stages. Photo paths, face landmarks, textures and intermediate files may remain locally in `FACEFIT_OUT`. Keep that directory private.
+
+Run `blender -b --offline-mode --disable-autoexec --python-exit-code 1 --python scripts/check_blender.py` for the asset test. With a disposable headless bridge already running, use `.venv/bin/python scripts/check_mcp_fit.py /path/to/front.png` for the MCP integration check. This check creates a new mesh in the fixture. The input must contain a detectable face with proportions different from the default head.
+
 Optional MPFB "system assets" pack (eyes/eyebrows/skins): <https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html>. Fitting does not need it. On our test box the 280 MB download ran at about 12 KB/s, so we skipped it and render untextured clay.
 
 ## Run
 ```bash
-BLENDER=/path/to/blender scripts/run_blender_headless.sh &      # headless bridge on 127.0.0.1:9876
+BLENDER=/path/to/blender scripts/run_blender_headless.sh &      # headless bridge on 127.0.0.1:9886
 .venv/bin/python scripts/e2e_test.py testdata/your_face.png     # -> out/before.png after.png overlay.png report.json fitted.{glb,obj,stl}
 .venv/bin/python scripts/e2e_v2.py testdata/your_face.png       # phase 2: depth + texture -> out/v2_textured_front.png, v2_textured_34.png, out/textures/*
 .venv/bin/python scripts/mcp_smoke_test.py                      # drives the MCP server over stdio
@@ -40,7 +49,7 @@ GUI alternative: install `blender_addon/facefit_bridge` as an add-on/extension, 
 command = "/path/to/facefit/.venv/bin/python"
 args = ["-m", "facefit.mcp_server"]
 cwd = "/path/to/facefit"
-env = { FACEFIT_PORT = "9876", FACEFIT_OUT = "/path/to/facefit/out" }
+env = { FACEFIT_PORT = "9886", FACEFIT_OUT = "/path/to/facefit/out" }
 ```
 (Equivalent: `codex mcp add facefit -- /path/to/facefit/.venv/bin/python -m facefit.mcp_server`, which must run with the repo as cwd.)
 

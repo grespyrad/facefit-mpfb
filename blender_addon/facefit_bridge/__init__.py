@@ -17,7 +17,14 @@ class FACEFIT_OT_start(bpy.types.Operator):
     def execute(self, ctx):
         global _SRV
         if _SRV is None:
-            _SRV = server.TimerServer(port=ctx.scene.facefit_port); _SRV.start()
+            candidate = server.TimerServer(port=ctx.scene.facefit_port)
+            try:
+                candidate.start()
+            except OSError as exc:
+                candidate.stop()
+                self.report({"ERROR"}, f"FaceFit could not start on port {candidate.port}: {exc}")
+                return {"CANCELLED"}
+            _SRV = candidate
         self.report({"INFO"}, f"FaceFit listening on {_SRV.port}"); return {"FINISHED"}
 
 
@@ -41,11 +48,12 @@ CLASSES = (FACEFIT_OT_start, FACEFIT_OT_stop, FACEFIT_PT_panel)
 
 
 def register():
-    bpy.types.Scene.facefit_port = bpy.props.IntProperty(name="Port", default=9876)
+    bpy.types.Scene.facefit_port = bpy.props.IntProperty(name="Port", default=server.PORT, min=1, max=65535)
     for c in CLASSES: bpy.utils.register_class(c)
 
 
 def unregister():
-    if _SRV: _SRV.stop()
+    global _SRV
+    if _SRV: _SRV.stop(); _SRV = None
     for c in reversed(CLASSES): bpy.utils.unregister_class(c)
     del bpy.types.Scene.facefit_port

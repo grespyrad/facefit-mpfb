@@ -3,5 +3,5 @@ mediapipe>=0.10.14
 numpy
 scipy
 pillow
-opencv-python-headless
+opencv-contrib-python
 onnxruntime

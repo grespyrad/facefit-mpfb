@@ -5,7 +5,6 @@ import numpy as np, cv2
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 MODEL = os.environ.get("FACEFIT_PARSER", os.path.join(ROOT, "models", "bisenet_resnet_34.onnx"))
-MODEL_URL = "https://github.com/facefusion/facefusion-assets/releases/download/models-3.0.0/bisenet_resnet_34.onnx"
 CLASSES = ["background", "skin", "l_brow", "r_brow", "l_eye", "r_eye", "eye_g", "l_ear", "r_ear", "ear_r",
            "nose", "mouth", "u_lip", "l_lip", "neck", "neck_l", "cloth", "hair", "hat"]
 REGIONS = {"skin": [1, 10, 7, 8, 14], "brows": [2, 3], "eyes": [4, 5], "lips": [12, 13], "mouth": [11], "hair": [17, 18]}

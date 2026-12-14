@@ -1,4 +1,4 @@
-"""FaceFit MCP server (stdio). Talks to Blender running the facefit_bridge add-on on FACEFIT_PORT (9876).
+"""FaceFit MCP server (stdio). Talks to Blender running the facefit_bridge add-on on FACEFIT_PORT (9886).
 
 Run:  python -m facefit.mcp_server
 """
@@ -17,7 +17,7 @@ def S():
     global _S
     if _S is None:
         _S = FaceFitSession(host=os.environ.get("FACEFIT_HOST", "127.0.0.1"),
-                            port=int(os.environ.get("FACEFIT_PORT", "9876")),
+                            port=int(os.environ.get("FACEFIT_PORT", "9886")),
                             workdir=os.environ.get("FACEFIT_OUT"))
     return _S
 

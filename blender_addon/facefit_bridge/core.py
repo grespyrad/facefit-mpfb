@@ -335,18 +335,33 @@ def _eyes_objects(h):
     return [o for o in bpy.data.objects if o.get("facefit_eyes")]
 
 
+def _eye_file(*parts):
+    """Prefer explicit data, then MPFB user assets, then local and bundled eyes."""
+    ls = mpfb()["LocationService"]
+    roots = [os.environ.get("MPFB_DATA"), ls.get_user_data(),
+             os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "models")),
+             ls.get_mpfb_data()]
+    for root in roots:
+        if root:
+            candidate = os.path.join(root, "eyes", *parts)
+            if os.path.isfile(candidate):
+                return candidate
+    return None
+
+
+def eye_template():
+    return _eye_file("materials", "brown_eye.png")
+
+
 def add_eyes(mhclo=None):
     """(Re)fit MPFB/MakeHuman high-poly eyes to the current head shape. Needs eyes/high-poly in an MPFB asset root."""
     M = mpfb(); h = get_human()
+    if mhclo is None:
+        mhclo = _eye_file("high-poly", "high-poly.mhclo")
+    if not mhclo or not os.path.isfile(mhclo):
+        raise FileNotFoundError("Missing high-poly eyes. Run scripts/download_models.sh or set MPFB_DATA.")
     for o in _eyes_objects(h):
         bpy.data.objects.remove(o)
-    if mhclo is None:
-        LS = M["LocationService"]
-        cands = [os.path.join(LS.get_user_data("eyes"), "high-poly", "high-poly.mhclo"),
-                 os.path.join(LS.get_mpfb_data("eyes"), "high-poly", "high-poly.mhclo")]
-        mhclo = next((c for c in cands if os.path.exists(c)), None)
-        if mhclo is None:
-            raise FileNotFoundError("eyes/high-poly/high-poly.mhclo not found in MPFB user data")
     o = M["HumanService"].add_mhclo_asset(mhclo, h, asset_type="Eyes", subdiv_levels=0, material_type="MAKESKIN",
                                           set_up_rigging=False)
     o["facefit_eyes"] = True
