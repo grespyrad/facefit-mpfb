@@ -1,7 +1,15 @@
-import json, socket
+import json, os, socket
+from pathlib import Path
 
 class BlenderClient:
-    def __init__(self, host="127.0.0.1", port=9876, timeout=600):
+    def __init__(self, host="127.0.0.1", port=None, timeout=600):
+        if host not in ("127.0.0.1", "localhost"):
+            raise ValueError("FaceFit only supports a local Blender instance")
+        host = "127.0.0.1"
+        if port is None:
+            port = int(os.environ.get("FACEFIT_PORT", "9886"))
+        self.token_path = Path(os.environ.get("FACEFIT_TOKEN_FILE") or
+                               Path.home() / ".facefit" / f"bridge-{port}.token")
         self.addr, self.timeout, self.sock, self.f = (host, port), timeout, None, None
 
     def _conn(self):
@@ -11,8 +19,9 @@ class BlenderClient:
         return self.f
 
     def call(self, cmd, **args):
+        token = self.token_path.read_text(encoding="ascii").strip()
         f = self._conn()
-        f.write((json.dumps({"cmd": cmd, "args": args}) + "\n").encode()); f.flush()
+        f.write((json.dumps({"cmd": cmd, "args": args, "token": token}) + "\n").encode()); f.flush()
         line = f.readline()
         if not line:
             self.sock = None; raise ConnectionError("Blender closed the connection")
@@ -22,4 +31,11 @@ class BlenderClient:
         return r["result"]
 
     def shutdown(self):
-        f = self._conn(); f.write(b"__shutdown__\n"); f.flush(); self.sock.close(); self.sock = None
+        try:
+            self.call("shutdown")
+        finally:
+            if self.f:
+                self.f.close()
+            if self.sock:
+                self.sock.close()
+            self.f = self.sock = None

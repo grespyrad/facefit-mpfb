@@ -10,7 +10,7 @@ CORR = os.path.join(ROOT, "data", "mp_to_mpfb.json")
 
 
 class FaceFitSession:
-    def __init__(self, host="127.0.0.1", port=9876, workdir=None):
+    def __init__(self, host="127.0.0.1", port=None, workdir=None):
         self.bl = BlenderClient(host, port)
         self.workdir = os.path.abspath(workdir or os.path.join(ROOT, "out"))
         os.makedirs(self.workdir, exist_ok=True)
@@ -21,6 +21,10 @@ class FaceFitSession:
         F.set_index(self.mp_ids)
         self.ref_image = None; self.ref = None
         self.history = []; self.saved = {}
+
+    def _eye_template(self):
+        # The MPFB user path depends on the running Blender, not the MCP client's OS.
+        return os.environ.get("FACEFIT_EYE_TEMPLATE") or self.bl.call("eye_template") or ""
 
     # ---------------- reference
     def load_reference_image(self, path):
@@ -184,8 +188,7 @@ class FaceFitSession:
         cv2.imwrite(os.path.join(outdir, "ref_parsing.png"), cv2.addWeighted(ref, 0.4, parsing.colorize(labels), 0.6, 0))
         res_files = texture.project(npz, ref, T, labels, outdir)
         # eyes: the photo's iris covers too few pixels for direct projection -> recolour the MakeHuman eye texture
-        tpl = os.path.join(os.path.expanduser("~"), ".config/blender/4.2/extensions/.user/user_default/mpfb/data/eyes/materials/brown_eye.png")
-        tpl = os.environ.get("FACEFIT_EYE_TEMPLATE", tpl)
+        tpl = self._eye_template()
         eye_tex = None
         if os.path.exists(tpl):
             eye = texture.recolor_eye_texture(tpl, ref, labels, os.path.join(outdir, "eyes_iris_recolored.png"))
@@ -282,7 +285,7 @@ class FaceFitSession:
         d = self.dump()
         npz, info = v3.projection_npz(d, self.T_model_to_ref(), labels, filled, ref.shape, os.path.join(outdir, "proj.npz"), ref, with_hair=hair_cap)
         self.bl.call("setup_face_projection", npz_path=npz, photo_path=clean)
-        tpl = os.path.join(os.path.expanduser("~"), ".config/blender/4.2/extensions/.user/user_default/mpfb/data/eyes/materials/brown_eye.png")
+        tpl = self._eye_template()
         if os.path.exists(tpl):
             try:
                 eye = texture.photo_iris_texture(tpl, ref, np.array(self.ref["landmarks_px"]), labels,

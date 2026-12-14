@@ -5,7 +5,8 @@ from mcp.client.stdio import stdio_client
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
 async def main():
-    p = StdioServerParameters(command=sys.executable, args=["-m", "facefit.mcp_server"], cwd=ROOT)
+    p = StdioServerParameters(command=sys.executable, args=["-m", "facefit.mcp_server"], cwd=ROOT,
+        env={k: v for k, v in os.environ.items() if k.startswith("FACEFIT_")})
     async with stdio_client(p) as (r, w):
         async with ClientSession(r, w) as s:
             await s.initialize()
